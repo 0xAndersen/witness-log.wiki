@@ -11,11 +11,15 @@ Python bindings, MCP server, CLI.
 | understand what this is and why it exists | [Why witness-log](Why-witness-log) · [Concepts](Concepts) · [Comparison](Comparison) |
 | understand how it is built and what makes it different | [Architecture](Architecture) · [How a leaf becomes a proof](How-a-Leaf-Becomes-a-Proof) |
 | add it to a Python agent in three lines | [Quickstart: Python](Quickstart-Python) |
+| add it to a Node.js or Vercel AI SDK agent, no Rust toolchain | [Quickstart: TypeScript](Quickstart-TypeScript) |
 | use it from Rust | [Quickstart: Rust](Quickstart-Rust) |
 | use it from the terminal or any language | [Quickstart: CLI](Quickstart-CLI) |
 | give Claude Code / Claude Desktop / Cursor / any MCP host an audit trail with zero code | [MCP integration](MCP-Integration) |
+| audit an MCP server you already run, or record a coding agent's tool calls from its hooks | [MCP proxy](MCP-Proxy) · [Hooks](Hooks) |
 | wire it into LangChain, LangGraph, OpenAI Agents SDK, CrewAI, AutoGen, Google ADK, LlamaIndex | [Framework guides](Framework-Guides) |
-| use it from TypeScript / Node / Go / anything else | [Other languages](Other-Languages) |
+| verify from Go | [Quickstart: Go](Quickstart-Go) |
+| verify in a browser, nothing installed | [Browser verifier](Browser-Verifier) |
+| use it from Java / anything else | [Other languages](Other-Languages) |
 | follow a complete worked example | [Tutorial: audit a payments agent](Tutorial-Audit-a-Payments-Agent) · [Tutorial: multi-agent handoff](Tutorial-Multi-Agent-Handoff) · [Tutorial: AP2 mandates](Tutorial-AP2-Mandates) |
 | know what WITNESSED actually proves, and read a verify report | [Verification and verdicts](Verification-and-Verdicts) |
 | understand the witness protocol on the wire (200/409/422) | [Witness protocol walkthrough](Witness-Protocol-Walkthrough) |
