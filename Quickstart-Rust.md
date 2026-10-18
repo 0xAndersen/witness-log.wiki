@@ -17,13 +17,13 @@ named to let you `use` them:
 
 ```toml
 [dependencies]
-witness-log-core    = "0.5.0"   # log, Merkle tree, identity, redaction, journal, C2SP encoding
-witness-log-network = "0.5.0"   # witnesses, directories, quorum, dossiers, verification
+witness-log-core    = "0.6.0"   # log, Merkle tree, identity, redaction, journal, C2SP encoding
+witness-log-network = "0.6.0"   # witnesses, directories, quorum, dossiers, verification
 ed25519-dalek       = "2.1"     # SigningKey, for evidence windows and embedding a witness (§5, §7)
 serde_json          = "1"       # dossiers and directories are serde structs
 hex                 = "0.4"     # only if you print or parse raw 32-byte hashes yourself
 # from crates.io; or, for an unreleased fix:
-# witness-log-core = { git = "https://github.com/0xAndersen/witness-log", tag = "v0.5.0" }
+# witness-log-core = { git = "https://github.com/0xAndersen/witness-log", tag = "v0.6.0" }
 ```
 
 The versions of `ed25519-dalek`, `serde_json` and `hex` match the
@@ -221,9 +221,12 @@ rewrite anything from last month.
 **`WriteReceipt`** is the answer to censorship-by-omission. A plain
 checkpoint commits to no particular event, so it cannot prove an event was
 *dropped*. A write receipt binds the identity to one `payload_hash` at one
-`tree_size`; if witnessed checkpoints later advance past that size and the
-leaf never appears, the receipt plus the checkpoints are evidence anyone
-can check (§9.4).
+`tree_size`; if checkpoints cosigned by two independent operators later
+advance past that size and the log's leaves, which must reproduce those
+checkpoints' roots, do not contain the event, the receipt plus the
+checkpoints and leaves are evidence anyone can check (§9.4,
+`silence_proof_for_subject`, which also says why a result is
+inconclusive).
 
 ---
 
