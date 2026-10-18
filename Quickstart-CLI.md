@@ -40,6 +40,7 @@ and whether anyone independent saw it, are facts that come from outside.
 
 Then run the attack:
 
+<!-- doctest: group=demo exit=40 -->
 ```sh
 witness-log demo --tamper
 ```
@@ -61,10 +62,11 @@ prints at the end; they are the threat model in miniature.
 | `testnet up / status / down` | three local witnesses as child processes, plus the directory file listing them | trying the whole path on one machine |
 | `log init / append / forget / export / disclose / info` | an agent's journal from the shell: create, record, erase, export, disclose one payload | agents without bindings, scripts, CI |
 | `submit <journal> --directory <dir.json> --out <dossier.json>` | get a journal cosigned by witnesses in your directory (fail-closed: majority or exit 20) | the step that reaches WITNESSED |
-| `verify <dossier.json> [--identity <hex>] [--directory <dir.json>] [--min-witnesses N] [--allow-sub-majority] [--known-head <size>:<root>] [--evidence <file>] [--json] [--explain]` | offline verification; the exit code **is** the verdict | CI gates, incident review, regulators |
+| `verify <dossier.json> [--identity <hex>] [--directory <dir.json>] [--subject-org ORG] [--min-witnesses N] [--allow-sub-majority] [--known-head <size>:<root>] [--evidence <file>] [--json] [--explain]` | offline verification; the exit code **is** the verdict | CI gates, incident review, regulators |
 | `journal serve <journal> --listen 127.0.0.1:7390` | HTTP front for one journal: append, forget, submit, dossier | agents in any language, over loopback |
 | `directory build / add` | build `trusted.json` from `registry/witnesses/*.json`, or add one witness by its vkey | curating the directory you trust |
 | `explain [verdict]` | what each verdict proves and does not, in words | before you gate anything on a verdict |
+| `doctor [<journal>] [--directory <dir.json>] [--subject-org ORG] [--witness <dir>]` | checks a setup and prints the fix for each problem: unwitnessed leaves, a journal that contradicts its cosigned head, a directory that cannot reach WITNESSED, witnesses down or serving another key | when something does not work, before you ask |
 | `diff <a.json> <b.json>` | compare two dossiers of one log: honest growth, equivocation, or tampering | "these two copies disagree" |
 | `bind <a.json> <b.json> [--json]` | two different agents' dossiers: prove their handoff / authorization leaves commit to the same bytes and scope | multi-agent audits |
 | `witness init / serve / info / add-log / verify-evidence` | run a witness, inspect one, check an equivocation file | operators |
@@ -79,13 +81,15 @@ code is in the [CLI reference](CLI-Reference).
 **From install to WITNESSED, no code.** Three local witnesses under three
 operator names are enough to see every verdict on one machine:
 
+<!-- doctest: group=testnet -->
 ```sh
 witness-log testnet up --out trusted.json          # starts 3 witnesses; writes the directory
 witness-log log init agent.jsonl                   # prints {"identity": "<hex>", ...}
 witness-log log append agent.jsonl --intent '{"tool":"transfer_funds","amount_usd":250}'
 witness-log log append agent.jsonl --result '{"status":"ok","tx_id":"tx_7ac31"}' --outcome ok
 witness-log submit agent.jsonl --directory trusted.json --out dossier.json
-witness-log verify dossier.json --identity <hex> --directory trusted.json   # exit 0
+witness-log verify dossier.json --directory trusted.json \
+  --identity "$(witness-log log info agent.jsonl | jq -r .identity)"       # exit 0
 witness-log testnet down
 ```
 
@@ -181,11 +185,13 @@ Where `trusted.json` comes from: [Getting witnessed](Getting-Witnessed) and
 under two organisation names and list their entries (`witness init`
 prints the entry as JSON on stdout; the prose goes to stderr):
 
+<!-- doctest: group=manual before="witness-log log init agent.jsonl && witness-log log append agent.jsonl --memory hello" -->
 ```sh
 witness-log witness init w1 --name w1.local/w --org "Org One" --url http://127.0.0.1:7381 > w1.json
 witness-log witness init w2 --name w2.local/w --org "Org Two" --url http://127.0.0.1:7382 > w2.json
 witness-log witness serve w1 --listen 127.0.0.1:7381 --open-enrollment &
 witness-log witness serve w2 --listen 127.0.0.1:7382 --open-enrollment &
+sleep 1                                                  # give them a moment to start listening
 jq -s '{witnesses: .}' w1.json w2.json > trusted.json     # or a bare array: jq -s . w1.json w2.json
 witness-log witness submit agent.jsonl --directory trusted.json --out dossier.json
 witness-log verify dossier.json --identity "$(jq -r .identity_pubkey dossier.json)" --directory trusted.json   # exit 0

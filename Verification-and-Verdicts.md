@@ -39,6 +39,20 @@ from `verify` only with `--known-head` or `--evidence`
 - `--identity` ties the verdict to a party. Without it, WITNESSED means
   "independent operators cosigned *a* log", not "*this party's* log"; the
   output warns. A gate passes both.
+- `--subject-org <org>` names who operates the log. That operator's
+  witnesses still count as receipts but never as independent operators.
+  The verifier can work this out by itself only when your directory lists
+  the log's own key; an organisation that runs both an agent and a
+  witness is otherwise counted as independent of itself. A name your
+  directory does not contain changes nothing. Since 0.6.0; the libraries
+  take it as `subject_org` (Python, wasm), `subjectOrg` (TypeScript,
+  Node) and `SubjectOrg` (Go).
+- `--accept-fleet-anchor` (EXPERIMENTAL, RFC-0001, since 0.6.0) also
+  counts witnesses that cosigned the organisation's fleet log checkpoint
+  containing this checkpoint, when the dossier carries a `fleet_anchor`
+  that fully verifies. It needs `--subject-org`, adds cosigners but never
+  lowers a verdict, and never makes a dossier split-view resistant. Without
+  it the field is ignored. See [Fleet log](Fleet-Log).
 
 Two more inputs bring evidence you already hold about the same identity.
 Neither can raise a verdict; each can only make a valid dossier DIVERGED:
@@ -52,7 +66,9 @@ Neither can raise a verdict; each can only make a valid dossier DIVERGED:
   `witness serve` writes it under `evidence/`, or a bare proof. It counts
   only if it verifies under the key named by the canonical origin
   `witness-log/<identity hex>`; a proof about another identity, or signed
-  by another key under this origin, is ignored.
+  by another key under this origin, is ignored. A file that is neither
+  form (a JSON array, a `null` proof, a missing or non-string field) is a
+  usage error, exit 2, in every verifier.
 
 ## The count gate
 

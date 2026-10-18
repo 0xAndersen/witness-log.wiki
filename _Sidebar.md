@@ -11,6 +11,7 @@
 - [Quickstart: Rust](Quickstart-Rust)
 - [Quickstart: CLI](Quickstart-CLI)
 - [CLI reference](CLI-Reference)
+- [GitHub Action](GitHub-Action)
 - [MCP integration](MCP-Integration)
   - [MCP proxy](MCP-Proxy) · [Hooks](Hooks)
 - [Framework guides](Framework-Guides)
@@ -36,6 +37,8 @@
 **Trust it**
 - [Verification and verdicts](Verification-and-Verdicts)
 - [Getting witnessed](Getting-Witnessed)
+- [Pilot: three organisations](Pilot-Three-Organisations)
+- [Fleet log (experimental)](Fleet-Log)
 - [Operator onboarding](Operator-Onboarding)
 - [Witness status](https://github.com/0xAndersen/witness-log/blob/status/STATUS.md)
 - [Running a witness](Running-a-Witness)
