@@ -77,11 +77,22 @@ them itself; the server never sees them.
 
 | tool | returns |
 |---|---|
-| `audit__status` | `{server, journal, leaf_count, root, identity, calls, restarts, witnessed, last_verdict}` |
-| `audit__export` | writes `<journal>.dossier.json` and returns `{path, sha256, bytes, verdict, split_view_unsafe, tamper_alerts}`; the verdict is `unanchored` unless `--directory` was given (a verifier needs a directory it trusts). The head witnesses last cosigned (`<journal>.witnesses.json`) is checked as a known head: a journal rewritten after witnessing is `diverged`, one truncated below it a tamper alert. `split_view_unsafe` is true for a `witnessed` verdict whose cosigners are not a strict majority of the directory |
+| `audit__status` | `{server, journal, leaf_count, root, identity, calls, restarts, witnessed, last_verdict, directory_source}` |
+| `audit__export` | writes `<journal>.dossier.json` and returns `{path, sha256, bytes, verdict, directory_source, split_view_unsafe, tamper_alerts}`; the verdict is `unanchored` unless `--directory` was given (a verifier needs a directory it trusts). The head witnesses last cosigned (`<journal>.witnesses.json`) is checked as a known head: a journal rewritten after witnessing is `diverged`, one truncated below it a tamper alert. `split_view_unsafe` is true for a `witnessed` verdict whose cosigners are not a strict majority of the directory |
 
 A model can call them like any other tool; so can an operator with
 `witness-log verify <journal>.dossier.json --identity <identity> --directory trusted.json`.
+
+The trust anchor is the operator's. The only witness directory the proxy
+uses is `--directory`, on its own command line in the host's
+configuration; nothing the model sends can change it. The injected tools
+take no arguments, and a call that passes any (a `directory` lifted from
+a document or a tool result, say) is refused with an error rather than
+answered as if it had been used. `directory_source` on `audit__export`
+and on `audit__status.last_verdict` is `"pinned"` when the verdict was
+scored against `--directory` and `null` when there was none, the same
+field the [MCP server](MCP-Integration#pin-the-trust-anchor)'s verdicts
+carry.
 
 ## Supervision and limits
 
@@ -102,6 +113,18 @@ A model can call them like any other tool; so can an operator with
   stdin; `audit__status.last_verdict` reports the outcome.
   `witness_log.open` rules apply: `WITNESS_LOG_IDENTITY_SEED_ENV` seals
   the journal, one process per journal.
+- The wrapped server is the code being audited, often someone else's
+  (`npx -y ...`). It is started with the proxy's environment minus
+  `WITNESS_LOG_IDENTITY_SEED_ENV` and the variable it names (the raw
+  seed, `AGENT_KEY=<64 hex>` in the sealed setup), on every restart too,
+  so it cannot sign as the log that audits it by reading its own
+  environment (through 0.6.0 it inherited both). That is hygiene, not
+  isolation: a child running as the same OS user can still read
+  `/proc/<proxy pid>/environ`, attach to the proxy, or read an unsealed
+  journal's header (where the seed lives without sealing). For a server
+  you do not trust, run it as a different OS user, for example with
+  `-- sudo -u mcp-sandbox npx -y ...` or a container, and keep the
+  journal and the seed readable only by the proxy's user.
 - Newline-delimited JSON-RPC over stdio only. HTTP transports are not
   proxied; put the proxy in front of a stdio server, or use the
   [MCP server](MCP-Integration) tools instead.
