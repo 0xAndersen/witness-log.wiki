@@ -113,6 +113,11 @@ carry.
   stdin; `audit__status.last_verdict` reports the outcome.
   `witness_log.open` rules apply: `WITNESS_LOG_IDENTITY_SEED_ENV` seals
   the journal, one process per journal.
+- `--subject-org ORG` (default `$WITNESS_LOG_SUBJECT_ORG`) names the
+  organisation that operates this log: its own witnesses still cosign but
+  never count as independent operators in `last_verdict` or the
+  `audit__export` verdict, which reports it as `subject_org`. It is passed
+  to the verifier as given and compared as the verifier compares labels.
 - The wrapped server is the code being audited, often someone else's
   (`npx -y ...`). It is started with the proxy's environment minus
   `WITNESS_LOG_IDENTITY_SEED_ENV` and the variable it names (the raw
