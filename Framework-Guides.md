@@ -18,6 +18,7 @@ has one.
 | AutoGen AgentChat | `pip install "witness-log[autogen]"` | `witness_log.integrations.autogen.WitnessLogAutoGen` | `HandoffMessage` |
 | LlamaIndex | `pip install "witness-log[llamaindex]"` | `witness_log.integrations.llamaindex.WitnessLogLlamaIndex` / `WitnessLogSpanHandler` | `handoff` tool |
 | CrewAI | `pip install "witness-log[crewai]"` | `witness_log.integrations.crewai.witness_crewai` | – |
+| anything instrumented with OpenTelemetry (GenAI conventions or OpenInference) | `pip install "witness-log[otel]"` | `witness_log.integrations.otel.WitnessLogSpanProcessor` ([below](#opentelemetry)) | – |
 | MCP hosts | `pip install "witness-log[mcp]"` | `witness-log-mcp` ([MCP integration](MCP-Integration)) | – |
 | any stdio MCP server, as run | `pip install witness-log` | `witness-log-mcp-proxy` ([MCP proxy](MCP-Proxy)) | – |
 | Claude Code hooks | `pip install witness-log` | `witness-log-hook` ([Hooks](Hooks)) | – |
@@ -346,6 +347,57 @@ def search(query: str) -> str:
 
 crewai pins `mcp<2`, so install the `crewai` and `mcp` extras in separate
 environments.
+
+## OpenTelemetry
+
+If your agent already emits traces, one span processor is enough, whatever
+the framework: anything that follows the OpenTelemetry GenAI semantic
+conventions (`gen_ai.*`: Google ADK, pydantic-ai and Logfire, Strands,
+OpenLLMetry, the OpenTelemetry GenAI instrumentations) or OpenInference
+(Arize Phoenix's instrumentors for LangChain, LlamaIndex, OpenAI Agents,
+CrewAI and others).
+
+```python
+import witness_log
+from opentelemetry import trace
+from opentelemetry.sdk.trace import TracerProvider
+from witness_log.integrations.otel import WitnessLogSpanProcessor
+
+provider = TracerProvider()
+provider.add_span_processor(WitnessLogSpanProcessor(witness_log.open("agent.jsonl")))
+trace.set_tracer_provider(provider)   # keep your exporter: the processor runs beside it
+```
+
+Each tool span (`execute_tool`, OpenInference `TOOL`) becomes an intent leaf
+and a result leaf, with the arguments and result the instrumentation records
+(`gen_ai.tool.call.arguments` / `.result`, or `input.value` /
+`output.value`). Each model or agent span (`chat`, `generate_content`,
+`invoke_agent`, ..., OpenInference `LLM` / `AGENT`) becomes one memory leaf
+with the model, provider, agent, conversation id, token usage and outcome.
+Prompts and completions stay out unless `record_content=True`;
+`record_inputs`, `record_outputs` and `record_calls` turn the rest off. Every
+leaf carries the span's `trace_id` and `span_id`, so an entry in the log
+points to the same span in your observability backend. A failing append
+never breaks tracing: it lands in `processor.errors`.
+
+What to know before relying on it:
+
+- **When the intent is written.** Before the tool runs only if the
+  instrumentation marks the span as a tool span when it creates it. Some set
+  the span kind only at the end (the OpenInference LangChain and LlamaIndex
+  instrumentors, for example); then the intent is written when the span ends
+  and carries `"late": true`. Where the order matters, use the framework's
+  own adapter above, which writes the intent before the call.
+- **Sampling.** OpenTelemetry runs span processors only for spans the
+  sampler records. A ratio sampler, or an unsampled incoming `traceparent`
+  under the default parent-based sampler, drops leaves without an error.
+  Give the processor a provider whose sampler records these spans.
+- **Payloads.** `keep_payloads=True` keeps each payload's exact bytes in
+  `processor.payloads` for later disclosure; it is off by default because a
+  tracing processor lives as long as the process. Open the log with
+  `store_payloads=True` to keep them in the journal instead.
+- **One call, two spans.** An MCP client span inside a framework's tool span
+  is recorded too, with `nested_in` naming the outer span.
 
 ## A shared helper for anything else
 
