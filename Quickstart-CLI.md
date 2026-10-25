@@ -137,6 +137,7 @@ The reasoning behind each is in [Verification and verdicts](Verification-and-Ver
 
 **The deployment gate is one line:**
 
+<!-- doctest: group=gate before="witness-log testnet up --out trusted.json && witness-log log init agent.jsonl && witness-log log append agent.jsonl --memory hello && witness-log submit agent.jsonl --directory trusted.json --out dossier.json && AGENT_KEY=$(witness-log log info agent.jsonl | jq -r .identity)" after="witness-log testnet down" -->
 ```sh
 witness-log verify dossier.json --identity "$AGENT_KEY" --directory trusted.json --min-witnesses 3 || exit 1
 ```
@@ -157,12 +158,16 @@ it, or accept the split-view risk explicitly with `--allow-sub-majority`.
 
 ## 3. Get a journal witnessed
 
+<!-- doctest: group=submit before="witness-log testnet up --out trusted.json && witness-log log init agent.jsonl && witness-log log append agent.jsonl --memory hello && AGENT_KEY=$(witness-log log info agent.jsonl | jq -r .identity)" after="witness-log testnet down" -->
 ```sh
 witness-log submit agent.jsonl --directory trusted.json --out dossier.json
-witness-log verify dossier.json --identity $(jq -r .identity_pubkey dossier.json) --directory trusted.json
+witness-log verify dossier.json --identity "$AGENT_KEY" --directory trusted.json
 ```
 
-(`submit` and `witness submit` are the same command.)
+(`submit` and `witness submit` are the same command.) `$AGENT_KEY` is the
+identity `log init` printed, kept where the log's operator cannot change it,
+as in the gate above; the dossier's own `identity_pubkey` would only show
+that the file agrees with itself.
 
 **What `submit` does, step by step.**
 
@@ -186,16 +191,17 @@ Where `trusted.json` comes from: [Getting witnessed](Getting-Witnessed) and
 under two organisation names and list their entries (`witness init`
 prints the entry as JSON on stdout; the prose goes to stderr):
 
-<!-- doctest: group=manual before="witness-log log init agent.jsonl && witness-log log append agent.jsonl --memory hello" -->
+<!-- doctest: group=manual timeout=30 before="witness-log log init agent.jsonl && witness-log log append agent.jsonl --memory hello && AGENT_KEY=$(witness-log log info agent.jsonl | jq -r .identity)" -->
 ```sh
 witness-log witness init w1 --name w1.local/w --org "Org One" --url http://127.0.0.1:7381 > w1.json
 witness-log witness init w2 --name w2.local/w --org "Org Two" --url http://127.0.0.1:7382 > w2.json
 witness-log witness serve w1 --listen 127.0.0.1:7381 --open-enrollment &
 witness-log witness serve w2 --listen 127.0.0.1:7382 --open-enrollment &
-sleep 1                                                  # give them a moment to start listening
+until witness-log witness info http://127.0.0.1:7381 >/dev/null 2>&1 &&
+      witness-log witness info http://127.0.0.1:7382 >/dev/null 2>&1; do sleep 0.2; done   # until both answer
 jq -s '{witnesses: .}' w1.json w2.json > trusted.json     # or a bare array: jq -s . w1.json w2.json
 witness-log witness submit agent.jsonl --directory trusted.json --out dossier.json
-witness-log verify dossier.json --identity "$(jq -r .identity_pubkey dossier.json)" --directory trusted.json   # exit 0
+witness-log verify dossier.json --identity "$AGENT_KEY" --directory trusted.json   # exit 0
 ```
 
 Both witnesses are yours, so this proves the mechanics, not independence:
@@ -240,6 +246,7 @@ Line by line, what was actually checked:
 
 ## 5. Two copies disagree: `diff`
 
+<!-- doctest: group=diff before="witness-log log init agent.jsonl && witness-log log append agent.jsonl --memory monday && witness-log log export agent.jsonl --out monday.json && witness-log log append agent.jsonl --memory friday && witness-log log export agent.jsonl --out friday.json" -->
 ```sh
 witness-log diff monday.json friday.json
 ```
@@ -286,9 +293,10 @@ reproduce it count; anything else is listed in a note and ignored. Exit 0
 PRESENT: the event is at the promised index in leaves that reproduce every
 counted checkpoint. Exit 30 CENSORED: the shop signed the receipt, at
 least two later checkpoints (`--min-checkpoints`) count, their leaves
-reproduce every one of those roots, and the event is not there. Anything
-less, including the event at another index or a receipt whose key was
-revoked (`--revocations`), is exit 20 INCONCLUSIVE, never an accusation.
+reproduce every one of those roots, and the event is not there. Exit 31
+MISPLACED: the event is in that history, but at another index than
+promised. Anything less, including a receipt whose key has a revocation in
+effect (`--revocations`), is exit 20 INCONCLUSIVE, never an accusation.
 What CENSORED does and does not prove:
 [Threat model](Threat-Model#proving-an-omission).
 

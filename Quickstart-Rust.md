@@ -202,10 +202,9 @@ let receipt = log.log().write_receipt(42);              // Some(receipt): "I acc
 
 `inclusion_proof`, `consistency_proof` and `write_receipt` return `Option`:
 `None` means the index or size does not exist in this tree, not an error.
-`evidence_window` in 0.3.6 **clamps** a range that runs past the tree
-(`100..200` on a 150-leaf log yields 50 entries, silently); 0.4.0 plans to
-refuse an out-of-range window instead, so check `window.entries.len()`
-against what you asked for until then.
+`evidence_window` refuses a range that runs past the tree or starts after
+it ends (`Err(EvidenceWindowError)`, since 0.4.0; 0.3.6 clamped `100..200`
+on a 150-leaf log to 50 entries, silently).
 
 **`EvidenceWindow`** answers the commonest compliance request: "show me
 what the agent did between 09:00 and 09:05" without revealing anything
@@ -227,13 +226,14 @@ checkpoints' roots, do not contain the event, the receipt plus the
 checkpoints and leaves are evidence anyone can check (§9.4,
 `silence_proof_for_subject`, which also says why a result is
 inconclusive). `silence_proof_in_context` takes a `SilenceContext` that
-also carries the revocations you know of (a receipt signed by a revoked
-key proves nothing), and `silence_proof_over_dossiers` runs it over the
-log's dossiers, as `witness-log prove-silence` does, using only dossiers
-that verify, are witnessed and reproduce their own checkpoint. `Present`
-means the event is at index `receipt.tree_size` in leaves that reproduce
-every counted witnessed checkpoint; anywhere else, or in a copy no witness
-cosigned, it is `Inconclusive`.
+also carries the revocations you know of (a receipt whose key has a v2
+revocation in effect, its index reached by a witnessed checkpoint, proves
+nothing), and `silence_proof_over_dossiers` runs it over the log's
+dossiers, as `witness-log prove-silence` does, using only dossiers that
+verify, are witnessed and reproduce their own checkpoint. `Present` means
+the event is at index `receipt.tree_size` in leaves that reproduce every
+counted witnessed checkpoint; at another index of those leaves it is
+`Misplaced`; in a copy no witness cosigned it is `Inconclusive`.
 
 ---
 
