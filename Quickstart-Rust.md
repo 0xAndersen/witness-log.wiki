@@ -17,13 +17,13 @@ named to let you `use` them:
 
 ```toml
 [dependencies]
-witness-log-core    = "0.7.2"   # log, Merkle tree, identity, redaction, journal, C2SP encoding
-witness-log-network = "0.7.2"   # witnesses, directories, quorum, dossiers, verification
+witness-log-core    = "0.7.3"   # log, Merkle tree, identity, redaction, journal, C2SP encoding
+witness-log-network = "0.7.3"   # witnesses, directories, quorum, dossiers, verification
 ed25519-dalek       = "2.1"     # SigningKey, for evidence windows and embedding a witness (§5, §7)
 serde_json          = "1"       # dossiers and directories are serde structs
 hex                 = "0.4"     # only if you print or parse raw 32-byte hashes yourself
 # from crates.io; or, for an unreleased fix:
-# witness-log-core = { git = "https://github.com/0xAndersen/witness-log", tag = "v0.7.2" }
+# witness-log-core = { git = "https://github.com/0xAndersen/witness-log", tag = "v0.7.3" }
 ```
 
 The versions of `ed25519-dalek`, `serde_json` and `hex` match the
@@ -114,9 +114,10 @@ the tree.* An append that did not finish never happened, and the Merkle
 root agrees.
 
 **The lock.** `create` and `resume` take `agent.jsonl.lock`, which records
-the owning PID and a random token. A second process gets
-`io::ErrorKind::WouldBlock`-style failure. On Linux the lock is checked
-against `/proc`: a lock whose PID is dead is taken over with one log line.
+the owning PID and a random token, and holds an OS lock on it (`flock`,
+`LockFileEx`) while the journal is open. A second handle gets
+`io::ErrorKind::AlreadyExists`, whatever PID the file names. A lock left by
+a crash is held by nobody and is taken over by the next `resume`.
 This exists because the worst thing that can happen to a log is two honest
 writers forking it; witnesses would then record your identity as having
 equivocated, and that is unrecoverable by design.

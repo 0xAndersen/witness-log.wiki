@@ -102,13 +102,23 @@ and `submit` handles it ([Witness protocol walkthrough](Witness-Protocol-Walkthr
 ## Your side, against the public registry
 
 ```sh
-git clone https://github.com/0xAndersen/witness-log && cd witness-log
-witness-log directory build --out trusted.json           # every registered independent witness
+git clone --depth 1 --branch v0.7.3 https://github.com/0xAndersen/witness-log && cd witness-log
+witness-log directory build --out trusted.json           # the registry's entries at this tag
 jq '.witnesses | length' trusted.json                     # 0 today
+jq '.witnesses[] | {name, operator_org, url}' trusted.json   # read every entry before you trust it
 witness-log witness submit agent.jsonl --directory trusted.json --out dossier.json --min 2
 witness-log verify dossier.json --identity "$AGENT_IDENTITY" --directory trusted.json \
   --min-witnesses 2 --subject-org "<your organisation>"
 ```
+
+A directory built from `registry/` trusts the project's curation of it as
+of the commit you cloned: whoever can merge to the registry decides which
+keys count. Each entry's `operator_org` is what its operator declared: CI
+checks the format and that the witness serves the same key and label, not
+who actually runs it.
+Pin what you checked: build from a tag or commit (as above), review the
+entries, and keep `trusted.json` in your own configuration rather than
+rebuilding it from the latest `main`.
 
 With zero entries `submit` has nobody to talk to and exits 1; the verdict
 against an empty directory is CONSISTENT-UNWITNESSED. Once the registry
@@ -159,8 +169,8 @@ witnesses. Three ways to grow it:
 
 - `--identity`: the key you expected, from somewhere the log's operator does not control.
 - `--directory`: *your* list. Never the dossier's.
-- `--subject-org`: the organisation that operates the log you are checking. Its own witnesses then never count as independent of it. Without it, an operator that also runs a witness in your directory counts as one of its own two independent operators. Since 0.6.0.
+- `--subject-org`: the organisation that operates the log you are checking. Its own witnesses then never count as independent of it, and since 0.7.3 they are not part of the majority a split-view-resistant dossier needs either. Without it, an operator that also runs a witness in your directory counts as one of its own two independent operators. Since 0.6.0.
 - `--min-witnesses`: an absolute count (3 is a sensible floor), and above half your directory if you want the gate itself to resist a split view. Since 0.5.0 `verify` exits 11 for a WITNESSED dossier whose cosigners are not a strict majority of your directory, whatever gate you set; `--allow-sub-majority` accepts it as 0 ([RFC-0002](https://github.com/0xAndersen/witness-log/blob/main/docs/rfcs/RFC-0002-verdict-strictness-and-INVALID.md)).
 - `--known-head <size>:<root>`: a head you saw earlier for this identity (a receipt you kept). A dossier that no longer reproduces it is DIVERGED, exit 30.
 - Two independent operators: enforced by the verdict, not optional.
-- Freshness: `quorum.newest_trusted_witness_ms`, not the checkpoint's own timestamp.
+- Freshness: the witnesses' times, not the checkpoint's own timestamp, and not one witness's alone: `quorum.newest_trusted_witness_ms` is the newest of any counted receipt, the log operator's own witness included. `WitnessPolicy` judges staleness by the k-th newest independent operator's receipt (k = its `min_independent_operators`); a script reading `--json` should do the same from the receipts.

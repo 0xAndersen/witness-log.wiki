@@ -59,12 +59,15 @@ print(log.identity_pubkey_hex())       # e.g. 'f7809c16…0506b3be'
 Both data files are created `0600`. Treat them like a private key, because
 they contain one. For anything beyond a laptop, keep the key out of the
 journal: set `WITNESS_LOG_IDENTITY_SEED_ENV` to the *name* of an
-environment variable holding a 32-byte hex seed (`export AGENT_KEY=$(python
+environment variable holding a 32-byte hex seed (`export AGENT_SEED=$(python
 -c 'import os; print(os.urandom(32).hex())'); export
-WITNESS_LOG_IDENTITY_SEED_ENV=AGENT_KEY`) and `open()` seals the journal:
+WITNESS_LOG_IDENTITY_SEED_ENV=AGENT_SEED`) and `open()` seals the journal:
 the header then holds only the public key, and the same variable must be
 present on every resume. `open(path, seed, seal=True)` is the explicit
-form.
+form. Keep the seed in a secret manager or a `0600` file that only the
+agent's user can read, never in a committed `.env`; the public key
+(`log.identity_pubkey_hex()`) is what you hand verifiers, for example as
+`AGENT_IDENTITY`.
 
 **Identity vs. session.** `open` generated two keypairs. The **identity key**
 is the agent's permanent name: it lives in the journal header and signs
@@ -240,6 +243,10 @@ already shown the leaf is in the witnessed tree. Without
 the leaf and salt; with it, `agent.jsonl.payloads` holds every payload
 (`0600`; it is exactly what the tree was built not to hold, so protect it
 like the journal) and `forget(i)` zero-overwrites and drops its record.
+`witness_log.open(path)` on a journal that has that sidecar reattaches it
+(0.7.3+; before, a resumed journal stopped storing payloads and
+`disclose` silently left `payload` out); with `store_payloads=False` it
+stays detached and `disclose` raises rather than omit the payload.
 Payloads from `step` are RFC 8785 canonical JSON (`canonical_json`), so a
 verifier in any language can rebuild the bytes from the JSON value.
 
@@ -302,8 +309,11 @@ same one the Go module checksum database and Sigstore use). It holds one
 key and one fact per log it has seen: *the last head I cosigned*. When you
 send a new checkpoint it demands a **consistency proof** that the new tree
 extends the old one without rewriting anything, then cosigns. If you ever
-send a history that contradicts what it remembers, it refuses (`422`) and
-keeps the two signed roots as publishable evidence of equivocation.
+send a history that contradicts what it remembers, it refuses (`422`).
+Only a contradiction at the *same* size (two different roots for one
+tree size: a fork) leaves publishable evidence, the two signed roots; a
+longer history that rewrites what was cosigned is refused with `422` and
+no evidence file, so keep the head the witnesses cosigned yourself.
 
 **Why `409` is normal.** The first time a witness sees your log you send
 `add_checkpoint_body(0)` ("I have no prior head"). Later, the witness
@@ -383,7 +393,7 @@ raises `ValueError`. What it does and does not prove:
 
 - **Restart.** `witness_log.open(path)` resumes an existing journal: same identity, new session key, new binding. Nothing to configure.
 - **Crash mid-write.** A process killed between bytes leaves a torn last line. `resume` detects it, truncates the file to the last complete line, and reports how many lines were dropped (`JournaledLog.resume(path)` returns `(log, dropped)`; `open` hides the count). You lose at most the event in flight, never the file.
-- **Crash leaves a lock.** `agent.jsonl.lock` names a PID. On Linux, `resume` checks `/proc` and takes over a lock whose owner is dead. Elsewhere, or if you are sure: `JournaledLog.force_unlock(path)`.
+- **Crash leaves a lock.** `agent.jsonl.lock` names a PID and is held with an OS lock while the journal is open. After a crash nobody holds it, and `resume` takes it over, on every platform. Only on a filesystem without file locks: `JournaledLog.force_unlock(path)`, if you are sure.
 - **Two live processes.** The second `open` raises `OSError`. This is deliberate: two writers would fork the history and your own witnesses would (correctly) record your identity as equivocating. One writer per journal; if you need many agents, give each its own journal and link them with handoff leaves ([Tutorial: multi-agent handoff](Tutorial-Multi-Agent-Handoff)).
 
 ---
